@@ -25,7 +25,7 @@ let speed = 4;
 let camera = 0;
 let levelDistance = 0;
 
-let gameState = "loading";
+let gameState = "menu";
 let soundOn = true;
 let audioContext = null;
 
@@ -1499,8 +1499,7 @@ resetGame();
 draw();
 
 $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
-
-loadingScreen();
+console.log("GAME SCRIPT LOADED");
 
 if (animationId === null) {
   animationId = requestAnimationFrame(gameLoop);
