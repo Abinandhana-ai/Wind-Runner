@@ -1505,3 +1505,4 @@ loadingScreen();
 if (animationId === null) {
   animationId = requestAnimationFrame(gameLoop);
 }
+}
