@@ -1,9 +1,3 @@
-
-
-
-
-
-
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
@@ -36,7 +30,6 @@ let audioContext = null;
 
 let leftPressed = false;
 let rightPressed = false;
-
 let hitCooldown = 0;
 let animationId = null;
 let lastObstacleX = 0;
@@ -425,15 +418,59 @@ function drawRain() {
 
 // ---------- PLAYER ----------
 
+
 function drawBoy() {
   const x = player.x;
   const y = player.y;
 
-  const run = player.jumping ? 0 : Math.sin(player.animation) * 8;
-  const armRun = player.jumping ? -5 : Math.sin(player.animation + Math.PI) * 9;
+  const phase = player.animation % (Math.PI * 2);
+
+  // Smooth body bounce; head remains stable
+  const bodyBounce = player.jumping
+    ? 0
+    : Math.abs(Math.sin(phase * 2)) * 1.5;
+
+  const bodyY = y + bodyBounce;
+
+  // Side-view walking step cycle
+  function getStep(offset) {
+    if (player.jumping) {
+      return { footX: 0, footY: 5, kneeX: 0 };
+    }
+
+    const t = ((phase + offset) % (Math.PI * 2)) / (Math.PI * 2);
+
+    let footX;
+    let footY;
+
+    if (t < 0.4) {
+      // Swing phase: foot moves forward while lifted
+      const progress = t / 0.4;
+      footX = -11 + progress * 22;
+      footY = -Math.sin(progress * Math.PI) * 8;
+    } else {
+      // Stance phase: foot moves backward along the ground
+      const progress = (t - 0.4) / 0.6;
+      footX = 11 - progress * 22;
+      footY = 0;
+    }
+
+    return {
+      footX,
+      footY,
+      kneeX: footX * 0.48
+    };
+  }
+
+  const backStep = getStep(Math.PI);
+  const frontStep = getStep(0);
+
+  // Opposite arm movement
+  const armSwing = player.jumping
+    ? -5
+    : Math.sin(phase + Math.PI) * 9;
 
   ctx.fillStyle = "rgba(0,0,0,0.23)";
-
   ctx.beginPath();
   ctx.ellipse(x + 25, FLOOR + 4, 28, 7, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -443,80 +480,99 @@ function drawBoy() {
   if (player.hasShield) {
     ctx.strokeStyle = "rgba(75,220,255,.8)";
     ctx.lineWidth = 4;
-
     ctx.beginPath();
-    ctx.arc(x + 25, y + 38, 48, 0, Math.PI * 2);
+    ctx.arc(x + 25, bodyY + 38, 48, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
+  // BACK LEG - darker, slightly behind
   ctx.strokeStyle = "#25354c";
-  ctx.lineWidth = 12;
+  ctx.lineWidth = 10;
 
   ctx.beginPath();
-  ctx.moveTo(x + 20, y + 49);
-  ctx.lineTo(x + 15 + run, y + 66);
-  ctx.lineTo(x + 8 + run, y + 72);
+  ctx.moveTo(x + 25, bodyY + 49);
+  ctx.lineTo(x + 25 + backStep.kneeX, bodyY + 62);
+  ctx.lineTo(x + 25 + backStep.footX, bodyY + 72 + backStep.footY);
   ctx.stroke();
 
-  ctx.beginPath();
-  ctx.moveTo(x + 31, y + 49);
-  ctx.lineTo(x + 35 - run, y + 66);
-  ctx.lineTo(x + 44 - run, y + 72);
-  ctx.stroke();
-
+  // Back foot
   ctx.fillStyle = "#202936";
-
   ctx.beginPath();
-  ctx.ellipse(x + 9 + run, y + 73, 11, 5, 0, 0, Math.PI * 2);
-  ctx.ellipse(x + 42 - run, y + 73, 11, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    x + 27 + backStep.footX,
+    bodyY + 73 + backStep.footY,
+    10, 5, 0, 0, Math.PI * 2
+  );
   ctx.fill();
 
+  // FRONT LEG - lighter and visible
+  ctx.strokeStyle = "#40536b";
+  ctx.lineWidth = 11;
+
+  ctx.beginPath();
+  ctx.moveTo(x + 27, bodyY + 49);
+  ctx.lineTo(x + 27 + frontStep.kneeX, bodyY + 62);
+  ctx.lineTo(x + 27 + frontStep.footX, bodyY + 72 + frontStep.footY);
+  ctx.stroke();
+
+  // Front foot
+  ctx.fillStyle = "#202936";
+  ctx.beginPath();
+  ctx.ellipse(
+    x + 29 + frontStep.footX,
+    bodyY + 73 + frontStep.footY,
+    11, 5, 0, 0, Math.PI * 2
+  );
+  ctx.fill();
+
+  // Back arm
   ctx.strokeStyle = "#d99c72";
   ctx.lineWidth = 9;
 
   ctx.beginPath();
-  ctx.moveTo(x + 13, y + 27);
-  ctx.lineTo(x + 4 + armRun, y + 44);
+  ctx.moveTo(x + 13, bodyY + 28);
+  ctx.lineTo(x + 5 + armSwing, bodyY + 44);
   ctx.stroke();
 
+  // Shirt
   ctx.fillStyle = "#176db3";
-
   ctx.beginPath();
-  ctx.roundRect(x + 9, y + 22, 34, 35, 9);
+  ctx.roundRect(x + 9, bodyY + 22, 34, 35, 9);
   ctx.fill();
 
   ctx.strokeStyle = "#57a9e8";
   ctx.lineWidth = 4;
 
   ctx.beginPath();
-  ctx.moveTo(x + 16, y + 27);
-  ctx.lineTo(x + 16, y + 48);
+  ctx.moveTo(x + 16, bodyY + 27);
+  ctx.lineTo(x + 16, bodyY + 48);
   ctx.stroke();
 
   ctx.fillStyle = "#e7f1fa";
-
   ctx.beginPath();
-  ctx.moveTo(x + 20, y + 22);
-  ctx.lineTo(x + 26, y + 29);
-  ctx.lineTo(x + 32, y + 22);
+  ctx.moveTo(x + 20, bodyY + 22);
+  ctx.lineTo(x + 26, bodyY + 29);
+  ctx.lineTo(x + 32, bodyY + 22);
   ctx.fill();
 
+  // Front arm - opposite leg swing
   ctx.strokeStyle = "#e5ad83";
   ctx.lineWidth = 9;
 
   ctx.beginPath();
-  ctx.moveTo(x + 39, y + 28);
-  ctx.lineTo(x + 47 + armRun, y + 43);
+  ctx.moveTo(x + 39, bodyY + 28);
+  ctx.lineTo(x + 47 - armSwing, bodyY + 43);
   ctx.stroke();
 
+  // Neck
   ctx.fillStyle = "#d99c72";
   ctx.fillRect(x + 21, y + 15, 13, 12);
 
+  // Head - stable, no unnecessary shaking
   ctx.fillStyle = "#e6b18a";
-
   ctx.beginPath();
   ctx.ellipse(x + 28, y + 13, 14, 16, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -525,8 +581,8 @@ function drawBoy() {
   ctx.arc(x + 42, y + 14, 4, 0, Math.PI * 2);
   ctx.fill();
 
+  // Hair
   ctx.fillStyle = "#29201b";
-
   ctx.beginPath();
   ctx.moveTo(x + 14, y + 14);
   ctx.quadraticCurveTo(x + 9, y - 3, x + 24, y - 3);
@@ -543,30 +599,30 @@ function drawBoy() {
   ctx.lineTo(x + 17, y + 13);
   ctx.fill();
 
+  // Eye
   ctx.fillStyle = "#201c1b";
-
   ctx.beginPath();
   ctx.arc(x + 34, y + 14, 2, 0, Math.PI * 2);
   ctx.fill();
 
+  // Eyebrow
   ctx.strokeStyle = "#33221d";
   ctx.lineWidth = 2;
-
   ctx.beginPath();
   ctx.moveTo(x + 30, y + 9);
   ctx.lineTo(x + 36, y + 9);
   ctx.stroke();
 
+  // Nose
   ctx.strokeStyle = "#bd805f";
   ctx.lineWidth = 1.5;
-
   ctx.beginPath();
   ctx.moveTo(x + 40, y + 16);
   ctx.lineTo(x + 42, y + 19);
   ctx.stroke();
 
+  // Smile
   ctx.strokeStyle = "#8e5143";
-
   ctx.beginPath();
   ctx.moveTo(x + 34, y + 24);
   ctx.quadraticCurveTo(x + 38, y + 26, x + 41, y + 23);
@@ -574,6 +630,7 @@ function drawBoy() {
 
   ctx.restore();
 }
+
 
 // ---------- COINS ----------
 
