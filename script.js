@@ -1,4 +1,9 @@
 
+
+
+
+
+
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
@@ -740,12 +745,30 @@ function createItems() {
 
     lastObstacleX = Math.max(lastObstacleX, rightEdge) + gap;
 
-    obstacles.push({
-      x: lastObstacleX,
-      width: 40 + Math.random() * 15,
-      height: level === 1 ? 40 + Math.random() * 18 : 48 + Math.random() * 22,
-      type: Math.random() > 0.5 ? "spike" : "rock"
-    });
+    if (level === 1) {
+      const obstacleType = Math.random() > 0.5 ? "spike" : "rock";
+
+      obstacles.push({
+        x: lastObstacleX,
+        width: 40 + Math.random() * 15,
+        height: 40 + Math.random() * 18,
+        type: obstacleType
+      });
+    } else {
+      // Level 2: triangles and rocks both appear.
+      // Only triangles are dangerous; rocks are harmless decorations/obstacles.
+      const spikePositions = [0, 2, 4, 6];
+      const isSpike = spikePositions.includes(level2ObstacleCount);
+
+      obstacles.push({
+        x: lastObstacleX,
+        width: 40 + Math.random() * 15,
+        height: isSpike ? 48 + Math.random() * 22 : 40 + Math.random() * 18,
+        type: isSpike ? "spike" : "rock"
+      });
+
+      level2ObstacleCount++;
+    }
   }
 
   if (lastCoinX - camera < W + 100) {
@@ -773,21 +796,73 @@ function createItems() {
   if (level === 2 && lastFireOrbX - camera < W + 100) {
 
     const fireX = lastObstacleX - 260;
-
     lastFireOrbX = fireX;
 
-    fireOrbs.push({
-      x: fireX,
-      y: FLOOR - 150 - Math.random() * 15,
-      radius: 18,
-      phase: Math.random() * Math.PI * 2
-    });
+    const tooCloseToSpike = obstacles.some(ob =>
+      ob.type === "spike" && Math.abs(ob.x - fireX) < 180
+    );
+
+    if (!tooCloseToSpike) {
+      fireOrbs.push({
+        x: fireX,
+        y: FLOOR - 150 - Math.random() * 15,
+        radius: 18,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
   }
 
   obstacles = obstacles.filter(ob => ob.x - camera > -100);
   coins = coins.filter(c => !c.collected && c.x - camera > -50);
   shields = shields.filter(s => !s.collected && s.x - camera > -50);
   fireOrbs = fireOrbs.filter(orb => orb.x - camera > -80);
+}
+
+
+function restartLevel2() {
+  if (gameState !== "gameover") return;
+
+  initAudio();
+
+  player = {
+    x: 130,
+    y: FLOOR - 78,
+    width: 48,
+    height: 78,
+    velocityY: 0,
+    jumping: false,
+    hasShield: false,
+    shieldTime: 0,
+    animation: 0
+  };
+
+  coins = [];
+  obstacles = [];
+  shields = [];
+  fireOrbs = [];
+  leaves = [];
+
+  score = 0;
+  health = 3;
+  level = 2;
+  speed = 4.8;
+
+  camera = 0;
+  levelDistance = 0;
+  hitCooldown = 0;
+  level2ObstacleCount = 0;
+
+  lastObstacleX = W + 200;
+  lastCoinX = W + 150;
+  lastShieldX = W + 1200;
+  lastFireOrbX = 0;
+
+  gameState = "playing";
+  updateUI();
+
+  $("screen").style.display = "none";
+  $("pauseBtn").textContent = "Ⅱ";
+  startBackgroundMusic();
 }
 
 // ---------- COLLISION ----------
@@ -847,7 +922,13 @@ function checkCollisions() {
 
   if (gameState !== "playing") return;
 
+  // Obstacle damage cooldown applies to ordinary obstacle hits only.
+  if (hitCooldown <= 0) {
   for (const ob of obstacles) {
+    // Rocks in Level 2 must not damage the player.
+    // Triangles remain dangerous in Level 2; both types are dangerous in Level 1.
+    if (level === 2 && ob.type === "rock") continue;
+
     const box = {
       x: ob.x - camera + 5,
       y: FLOOR - ob.height + 5,
@@ -857,64 +938,29 @@ function checkCollisions() {
 
     if (!collides(playerBox, box)) continue;
 
-    if (ob.type === "spike") {
+    // Level 2: touching a triangle ends the game immediately.
+    // Rocks remain harmless in Level 2.
+    if (level === 2 && ob.type === "spike") {
       playSound("hit");
-      function restartLevel2() {
-  if (gameState !== "gameover") return;
-
-  const savedScore = score;
-
-  initAudio();
-
-  player = {
-    x: 130,
-    y: FLOOR - 78,
-    width: 48,
-    height: 78,
-    velocityY: 0,
-    jumping: false,
-    hasShield: false,
-    shieldTime: 0,
-    animation: 0
-  };
-
-  coins = [];
-  obstacles = [];
-  shields = [];
-  fireOrbs = [];
-  leaves = [];
-
-  score = 0;
-  health = 3;
-  level = 2;
-  speed = 4.8;
-
-  camera = 0;
-  levelDistance = 0;
-  hitCooldown = 0;
-
-  level2ObstacleCount = 0;
-
-  lastObstacleX = W + 200;
-  lastCoinX = W + 150;
-  lastShieldX = W + 1200;
-  lastFireOrbX = 0;
-
-  gameState = "playing";
-
-  updateUI();
-
-  $("screen").style.display = "none";
-  $("pauseBtn").textContent = "Ⅱ";
-
-  startBackgroundMusic();
-}
       gameOver();
       return;
     }
+
+    playSound("hit");
+    health--;
+    hitCooldown = 60;
+    ob.x = camera - ob.width - 30;
+    updateUI();
+
+    if (health <= 0) {
+      gameOver();
+      return;
+    }
+    break;
+  }
   }
 
-  // Fire Orb collision in Level 2
+  // Fire Orb collision in Level 2 (always checked, even during hit cooldown)
   if (level === 2) {
     for (const orb of fireOrbs) {
       const orbY = orb.y +
@@ -928,6 +974,7 @@ function checkCollisions() {
       };
 
       if (collides(playerBox, orbBox)) {
+        // Level 2: touching a fire ball ends the game immediately.
         playSound("hit");
         gameOver();
         return;
@@ -968,6 +1015,14 @@ function startLevel2() {
   level = 2;
   speed = 4.8;
   levelDistance = 0;
+
+  player.x = 130;
+  player.y = FLOOR - player.height;
+  player.velocityY = 0;
+  player.jumping = false;
+  player.hasShield = false;
+  player.shieldTime = 0;
+  player.animation = 0;
 
   obstacles = [];
   coins = [];
@@ -1012,7 +1067,6 @@ function finishLevel2() {
   $("playAgainBtn").addEventListener("click", startGame);
 }
 
-// ---------- UPDATE ----------
 
 function update() {
   if (gameState !== "playing") return;
@@ -1035,123 +1089,23 @@ function update() {
 
   player.animation += 0.18;
 
-  if (hitCooldown > 0) {
-    hitCooldown--;
-  }
+  if (hitCooldown > 0) hitCooldown--;
 
   camera += speed;
-
-  // Same duration for both levels
   levelDistance += 4;
 
-  function createItems() {
-  const rightEdge = camera + W;
+  createItems();
+  checkCollisions();
 
-  // OBSTACLES
-  if (lastObstacleX - camera < W + 100) {
-    const gap = level === 1
-      ? 370 + Math.random() * 160
-      : 350 + Math.random() * 130;
+  if (gameState !== "playing") return;
 
-    lastObstacleX = Math.max(lastObstacleX, rightEdge) + gap;
-
-    let obstacleType;
-
+  if (levelDistance >= LEVEL_DURATION) {
     if (level === 1) {
-      obstacleType = Math.random() > 0.5 ? "spike" : "rock";
+      switchLevel();
     } else {
-      // Exactly 4 triangles in Level 2
-      const trianglePositions = [0, 2, 4, 6];
-
-      obstacleType = trianglePositions.includes(level2ObstacleCount)
-        ? "spike"
-        : "rock";
-
-      level2ObstacleCount++;
-    }
-
-    const newObstacle = {
-      x: lastObstacleX,
-      width: 40 + Math.random() * 15,
-      height: level === 1
-        ? 40 + Math.random() * 18
-        : 48 + Math.random() * 22,
-      type: obstacleType
-    };
-
-    obstacles.push(newObstacle);
-
-    // Keep Fire Orbs away from triangles
-    if (level === 2 && obstacleType === "spike") {
-      fireOrbs.forEach(orb => {
-        if (Math.abs(orb.x - newObstacle.x) < 220) {
-          const nearbyCoin = coins.find(coin =>
-            Math.abs(coin.x - orb.x) < 150
-          );
-
-          if (nearbyCoin) {
-            orb.x = nearbyCoin.x - 65;
-          } else {
-            orb.x = newObstacle.x + 240;
-          }
-        }
-      });
+      finishLevel2();
     }
   }
-
-  // COINS
-  if (lastCoinX - camera < W + 100) {
-    lastCoinX = Math.max(lastCoinX, rightEdge)
-      + 230 + Math.random() * 130;
-
-    const coinY = FLOOR - 90 - Math.random() * 50;
-
-    coins.push({
-      x: lastCoinX,
-      y: coinY,
-      collected: false
-    });
-
-    // Fire Ball near every Level 2 coin
-    if (level === 2) {
-      let fireX = lastCoinX + 65;
-
-      const nearbyTriangle = obstacles.find(ob =>
-        ob.type === "spike" &&
-        Math.abs(ob.x - fireX) < 220
-      );
-
-      if (nearbyTriangle) {
-        fireX = lastCoinX - 65;
-      }
-
-      fireOrbs.push({
-        x: fireX,
-        y: coinY - 20,
-        radius: 18,
-        phase: Math.random() * Math.PI * 2
-      });
-
-      lastFireOrbX = fireX;
-    }
-  }
-
-  // SHIELDS
-  if (lastShieldX - camera < W + 100) {
-    lastShieldX = Math.max(lastShieldX, rightEdge)
-      + 1500 + Math.random() * 700;
-
-    shields.push({
-      x: lastShieldX,
-      y: FLOOR - 100,
-      collected: false
-    });
-  }
-
-  obstacles = obstacles.filter(ob => ob.x - camera > -100);
-  coins = coins.filter(c => !c.collected && c.x - camera > -50);
-  shields = shields.filter(s => !s.collected && s.x - camera > -50);
-  fireOrbs = fireOrbs.filter(orb => orb.x - camera > -80);
 }
 
 // ---------- MOUSE / TOUCH JUMP ----------
@@ -1459,40 +1413,6 @@ $("jumpBtn").addEventListener("pointerdown", event => {
   jump();
 });
 
-// ---------- LOADING SCREEN ----------
-
-function loadingScreen() {
-  let progress = 0;
-
-  const loadingTimer = setInterval(() => {
-    progress += Math.floor(Math.random() * 5) + 2;
-
-    if (progress >= 100) {
-      progress = 100;
-      clearInterval(loadingTimer);
-
-      $("loadingBar").style.width = "100%";
-      $("loadingText").textContent = "Loading... 100%";
-
-      setTimeout(() => {
-        $("loadingArea").hidden = true;
-        $("startBtn").hidden = false;
-        $("instructions").hidden = false;
-
-        $("subtitle").textContent = "YOUR ADVENTURE STARTS HERE";
-
-        if (gameState === "loading") {
-          gameState = "menu";
-        }
-      }, 500);
-
-    } else {
-      $("loadingBar").style.width = progress + "%";
-      $("loadingText").textContent = "Loading... " + progress + "%";
-    }
-  }, 100);
-}
-
 // ---------- INITIALIZE ----------
 
 resetGame();
@@ -1503,5 +1423,4 @@ console.log("GAME SCRIPT LOADED");
 
 if (animationId === null) {
   animationId = requestAnimationFrame(gameLoop);
-}
 }
