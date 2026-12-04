@@ -1,0 +1,75 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#101d2a">
+  <title>Wind Runner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-wrapper">
+
+    <header class="top-bar">
+      <div class="brand">🌬️ WIND RUNNER</div>
+
+      <div class="stats">
+        <span>Score: <b id="score">0</b></span>
+        <span>❤️ <b id="health">3</b></span>
+        <span>Level: <b id="level">1</b></span>
+      </div>
+
+      <div class="top-actions">
+        <button id="soundBtn" aria-label="Toggle sound">🔊</button>
+        <button id="pauseBtn" aria-label="Pause game">Ⅱ</button>
+        <button id="fullBtn" aria-label="Fullscreen">⛶</button>
+      </div>
+    </header>
+
+    <section class="game-area">
+      <canvas id="game" width="900" height="500"></canvas>
+
+      <div id="screen" class="screen">
+        <div class="screen-content">
+          <div class="logo-icon">🍃</div>
+
+          <h1>WIND <span>RUNNER</span></h1>
+
+          <p id="subtitle">THE ADVENTURE BEGINS</p>
+
+          <div id="loadingArea">
+            <div class="loading-track">
+              <div id="loadingBar"></div>
+            </div>
+            <p id="loadingText">Loading... 0%</p>
+          </div>
+
+          <button id="startBtn" class="start-button" hidden>
+            START GAME <span>➜</span>
+          </button>
+
+          <p class="instructions" id="instructions" hidden>
+            Collect coins • Jump over obstacles • Keep running!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <nav id="mobileControls" aria-label="Game controls">
+      <button id="leftBtn" aria-label="Move left">◀</button>
+      <button id="jumpBtn" class="jump-button">JUMP</button>
+      <button id="rightBtn" aria-label="Move right">▶</button>
+    </nav>
+
+    <footer>
+      <span>← → Move</span>
+      <span>SPACE / ↑ Jump</span>
+      <span>Collect coins and avoid obstacles!</span>
+    </footer>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
